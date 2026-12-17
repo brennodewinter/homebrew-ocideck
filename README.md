@@ -13,7 +13,23 @@ releasekanalen; hun publicatie verandert deze cask niet.
 
 ## Bijwerken en terugzetten
 
-`update-cask.yml` draait elk half uur. De selector zoekt de hoogste stabiele,
+Elke 30 minuten kijkt `schedule-cask.yml` op de gewone `docker`-runner of er
+al een opdracht voor `update-cask.yml` wacht of loopt. Alleen een nieuwere
+timer mag de vorige timer vervangen. Bij een vrije wachtrij vraagt de timer
+een controle zonder doelversie aan met het tijdelijke token van de tap.
+Bij een onzekere uitkomst controleert de volgende timer de wachtrij opnieuw.
+
+`update-cask.yml` is de enige schrijver. Het label `ocideck-publication` moet
+beschikbaar zijn voor deze repository. In de groep `homebrew-channel-main`
+wachten publicaties en rollbacks op elkaar. Geen van beide wordt geannuleerd.
+De controle zonder doelversie wijkt bij de start en vlak voor een wijziging
+voor een nieuwe opdracht. Bij een gewijzigde hoofdbranch vervalt de oude
+periodieke controle. Een expliciete opdracht op een verouderde commit faalt
+zichtbaar zodat de aanroepende controller de bron kan controleren. In de stap
+**Check revision, queue and waiting time** staat de wachttijd in seconden
+van aanvraag tot start op Pawprint.
+
+De selector zoekt de hoogste stabiele,
 niet verlaten, publieke release die daadwerkelijk een macOS-archief en complete
 getekende metadata heeft: legacy `SHA256SUMS` of het afzonderlijke macOS-manifest
 met kanaalchecksums. Een nieuwere Windows-only release wordt overgeslagen;
@@ -43,8 +59,8 @@ controller gevolgd door publieke URL/SHA256-controle.
 
 ## Controle
 
-De gepinde Linux-workflow draait dezelfde lichte controles voor elke PR en
-main-push; een push activeert uitsluitend validatie, geen pointerwijziging:
+`check-cask.yml` valideert elke PR en push naar `main` op `docker`.
+De schrijver draait dezelfde controles voor de wijziging.
 
 ```sh
 python3 -m unittest discover -s scripts -p 'test_*.py'

@@ -117,7 +117,10 @@ class SelectionTest(unittest.TestCase):
             public, secret, sums = root / 'public', root / 'secret', root / 'SHA256SUMS'
             subprocess.run(['minisign', '-G', '-W', '-p', str(public), '-s', str(secret)], check=True, capture_output=True)
             sums.write_text('checked archive digest')
-            subprocess.run(['minisign', '-Sm', str(sums), '-s', str(secret)], check=True, capture_output=True)
+            # Newer minisign versions can default to .minisig2. Exercise the
+            # exact filename used by the release verifier on every runner.
+            subprocess.run(['minisign', '-Sm', str(sums), '-s', str(secret),
+                            '-x', str(sums) + '.minisig'], check=True, capture_output=True)
             channel.verify_signature(sums, public)
             sums.write_text('tampered archive digest')
             with self.assertRaises(subprocess.CalledProcessError):
