@@ -1,10 +1,5 @@
 name: Cask bijhouden
 on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       tag:
@@ -23,42 +18,29 @@ concurrency:
   group: homebrew-channel-main
   cancel-in-progress: false
 jobs:
-  validate:
-    runs-on: docker
-    container:
-      image: pawprint.vigilis.online/librekat/ocideck-ci:flutter-3.47.7@sha256:9fb20e45072635824e4a8dd0895b7cbe172bd3b063ef65fd5ad08b3127e177c2
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - name: Validate selector and checked-in cask
-        run: |
-          set -eu
-          apt-get update -qq
-          apt-get install -y --no-install-recommends ruby minisign
-          python3 -m unittest discover -s scripts -p 'test_*.py'
-          ruby -c Casks/ocideck.rb
   cask:
-    needs: validate
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-    runs-on: docker
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ocideck-publication
     timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      RELEASE_TAG: ${{ inputs.tag }}
+      OPERATION_ID: ${{ inputs.operation_id }}
+      PIN: ${{ inputs.pin }}
     container:
       image: pawprint.vigilis.online/librekat/ocideck-ci:flutter-3.47.7@sha256:9fb20e45072635824e4a8dd0895b7cbe172bd3b063ef65fd5ad08b3127e177c2
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
-      - name: Prepare verification tools
-        run: |
-          set -eu
-          apt-get update -qq
-          apt-get install -y --no-install-recommends minisign ruby
+      - name: Check revision, queue and waiting time
+        id: admission
+        run: python3 scripts/tap_queue.py admit
+      - name: Validate selector and checked-in cask
+        if: ${{ steps.admission.outputs.proceed == 'true' }}
+        run: bash scripts/check.sh
       - name: Verify and update selected macOS pointer
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          OPERATION_ID: ${{ inputs.operation_id }}
-          PIN: ${{ inputs.pin }}
+        if: ${{ steps.admission.outputs.proceed == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -72,6 +54,9 @@ jobs:
           test -z "$(git diff --name-only -- . ':!Casks/ocideck.rb' ':!channel-policy.json')"
           UNTRACKED="$(git ls-files --others --exclude-standard)"
           [[ -z "$UNTRACKED" || "$UNTRACKED" = channel-policy.json ]]
+          decision="$(python3 scripts/tap_queue.py confirm)"
+          if [[ "$decision" == defer ]]; then exit 0; fi
+          test "$decision" = proceed
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$BASE"
           if ! git diff --quiet -- Casks/ocideck.rb channel-policy.json || [ "$UNTRACKED" = channel-policy.json ]; then
