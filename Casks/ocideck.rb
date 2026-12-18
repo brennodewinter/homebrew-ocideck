@@ -1,8 +1,8 @@
 cask "ocideck" do
-  version "0.7.33"
-  sha256 "6f00ac2996cfecfee2595482da4a521016c99dc0224b1eb52fa5fad199a3d55f"
+  version "0.7.34"
+  sha256 "2a69eb83cc12ba1b469a2ffd990f4f5d1d9d36c2e6607a5d95b783c8b00f0fba"
 
-  url "https://pawprint.vigilis.online/LibreKAT/Ocideck/releases/download/v0.7.33/ocideck-macos-0.7.33.zip"
+  url "https://pawprint.vigilis.online/LibreKAT/Ocideck/releases/download/v0.7.34/ocideck-macos-0.7.34.zip"
   name "OciDeck"
   desc "Open-source presentation app for decks, notes, and collaborative sessions"
   homepage "https://ocideck.librekat.nl"
